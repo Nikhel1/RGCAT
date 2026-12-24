@@ -18,6 +18,14 @@ Usage:
 
 from __future__ import annotations
 
+import os
+
+# Limit BLAS/OpenMP threads per process so workers do not oversubscribe the CPU.
+# Must be set before numpy / astropy are imported.
+for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+           "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
+
 import argparse
 import glob
 import logging
@@ -57,6 +65,15 @@ logging.getLogger("astropink.binwrap").setLevel(logging.WARNING)
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+def _default_workers(cap: int = 10) -> int:
+    """Conservative default: CPUs this process may use, capped (shared login nodes)."""
+    try:
+        avail = len(os.sched_getaffinity(0))
+    except AttributeError:
+        avail = os.cpu_count() or 1
+    return max(1, min(cap, avail))
+
+
 def get_args_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Preprocess EMU + WISE cutouts for all sources in a tile."
@@ -114,8 +131,8 @@ def get_args_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            "Number of parallel workers (default: auto — uses all available "
-            "CPU cores). Set to 1 for sequential execution."
+            "Number of parallel workers (default: auto — capped at 10 or the "
+            "available CPUs). Set to 1 for sequential execution."
         ),
     )
     parser.add_argument(
@@ -415,7 +432,7 @@ def preprocess_tile(
 
     # Resolve worker count
     if n_workers is None:
-        n_workers = os.cpu_count() or 1
+        n_workers = _default_workers()
     n_workers = max(1, n_workers)
     logger.info("Using %d worker(s) with '%s' backend", n_workers, parallel_backend)
 

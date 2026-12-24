@@ -84,6 +84,9 @@ RGCAT/
 └── logs/
 ```
 
+The Gal-DINO model weights (`checkpoint.pth`) can be downloaded from
+<https://figshare.com/s/6d9cac232c3896238f75>.
+
 Data directories (not tracked in git, mount at runtime):
 ```
 data/
@@ -121,7 +124,9 @@ outputs/
 
 > `data/score_calib_files/` is only needed when confidence score recalibration is
 > enabled (the default). It holds the two fixed train/val annotation JSONs
-> used to fit the spline recalibrator in `get_consol_cat.py`. If these files
+> used to fit the spline recalibrator in `get_consol_cat.py`. The data files
+> needed for spline calibration can be downloaded from
+> <https://figshare.com/s/9de3b4f0cd5a199438cd>. If these files
 > are not available, pass `--no_calibrate_score` to `get_consol_cat.py`.
 
 > `data/all_SBs/<SBid>/` is deleted automatically in the background by
@@ -330,6 +335,8 @@ docker run --gpus all \
 
 The model checkpoint must be present at the path specified in
 `config/pipeline.yaml` (`paths.dino_checkpoint`).  
+The Gal-DINO model weights can be downloaded from
+<https://figshare.com/s/6d9cac232c3896238f75>.  
 Either bake it into the image or mount it as a volume.
 
 ---

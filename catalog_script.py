@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -95,6 +96,14 @@ def load_config(config_path: str) -> dict:
 # ---------------------------------------------------------------------------
 # Command runner
 # ---------------------------------------------------------------------------
+def _kill_group(proc: "subprocess.Popen") -> None:
+    """Kill any processes still alive in *proc*'s process group."""
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def run_command(command: str, sbid: str, stage: str) -> None:
     """Run *command* in a subprocess.
 
@@ -102,7 +111,16 @@ def run_command(command: str, sbid: str, stage: str) -> None:
     skip the tile or abort entirely.
     """
     logger.info("[SB%s] %s", sbid, stage)
-    proc = subprocess.run(command, shell=True)
+    # Run in its own session so any leftover worker processes can be killed
+    # as a group once the stage ends (or on Ctrl-C).
+    proc = subprocess.Popen(command, shell=True, start_new_session=True)
+    try:
+        proc.wait()
+    except BaseException:
+        _kill_group(proc)
+        raise
+    finally:
+        _kill_group(proc)
     if proc.returncode != 0:
         raise RuntimeError(
             f"{stage} exited with code {proc.returncode} for SBid {sbid}"
